@@ -44,6 +44,16 @@ services:
       - -health-interval
       - 2s
     networks: [lb-demo]
+    # Resource caps: keep a leaky run from starving the host. Compose v2
+    # honors deploy.resources.limits outside swarm mode. The LB is a small
+    # static Go binary; 256 MB / half a core is generous headroom. If it
+    # exceeds mem_limit the kernel OOM-kills it instead of the box.
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+    pids_limit: 128
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -88,6 +98,16 @@ services:
       lb:
         condition: service_healthy
     networks: [lb-demo]
+    # Same cap story, higher allowance: the simulator spawns synthetic
+    # backends and serves the UI, so it gets more room — but a leak here
+    # hits 512 MB and gets OOM-killed, not the VM. `restart:
+    # unless-stopped` brings it straight back up.
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 512M
+    pids_limit: 256
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
